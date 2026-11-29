@@ -37,11 +37,6 @@ export const metadata: Metadata = {
     'custom software architecture',
     'source code marketplace',
   ],
-  icons: {
-    icon: [{ url: BRAND_ASSETS.mark, type: 'image/png' }],
-    shortcut: BRAND_ASSETS.mark,
-    apple: BRAND_ASSETS.mark,
-  },
   openGraph: {
     title: 'Zivo AI — Ready-to-Run AI & Full-Stack Software Marketplace',
     description:
