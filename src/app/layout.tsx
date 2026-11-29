@@ -20,8 +20,14 @@ const inter = Inter({
   display: 'swap',
 });
 
+const CANONICAL_BASE_URL = (
+  process.env.APP_URL ||
+  process.env.NEXT_PUBLIC_APP_URL ||
+  'https://zivoai.in'
+).replace(/\/+$/, '');
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://zivo.ai'),
+  metadataBase: new URL(CANONICAL_BASE_URL),
   title: {
     default: 'Zivo AI — Ready-to-Run AI & Full-Stack Software Marketplace',
     template: '%s | Zivo AI',

@@ -142,7 +142,10 @@ export async function POST(request: Request) {
       razorpayPaymentId,
       razorpaySignature,
       userId: linkedUserId || undefined,
-      origin: new URL(request.url).origin,
+      origin:
+        process.env.APP_URL ||
+        process.env.NEXT_PUBLIC_APP_URL ||
+        new URL(request.url).origin,
     });
 
     return NextResponse.json({

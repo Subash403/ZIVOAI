@@ -59,7 +59,8 @@ test('Download lookup preserves mixed-case production order IDs from the account
     'Download API must look up the stored orderId, not an uppercased copy'
   );
   assert.match(downloadRoute, /publicOrderLookupWhere\(orderId\)/);
-  assert.match(downloadRoute, /verifyReceiptToken\(order\.orderId, token\)/);
+  assert.match(downloadRoute, /verifyAnyReceiptToken\(order\.orderId, token, order\.receiptTokenVersion\)/);
+  assert.doesNotMatch(downloadRoute, /\|\|\s*verifyReceiptToken\(/);
   assert.match(downloadRoute, /paymentStatus !== 'PAID'/);
   assert.match(downloadRoute, /downloadTokenExpiry/);
   assert.match(downloadRoute, /downloadLimit/);

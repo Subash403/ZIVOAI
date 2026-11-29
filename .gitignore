@@ -50,3 +50,6 @@ prisma/*.db
 prisma/backups/
 storage/
 public/uploads/
+
+# raw local branding source image (preserve locally, do not commit)
+src/app/Glowing Gradient Z Icon.png

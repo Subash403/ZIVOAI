@@ -251,5 +251,10 @@ export function verifyAnyReceiptToken(
   if (token.startsWith('v2.')) {
     return verifyTimedReceiptToken(orderId, token, expectedVersion);
   }
+  // Legacy unversioned v1 tokens are permitted ONLY when expectedVersion is unspecified or explicitly 1.
+  // Incrementing receiptTokenVersion (e.g., to 2+) strictly revokes all legacy v1 tokens.
+  if (expectedVersion !== undefined && expectedVersion !== 1) {
+    return false;
+  }
   return verifyReceiptToken(orderId, token);
 }

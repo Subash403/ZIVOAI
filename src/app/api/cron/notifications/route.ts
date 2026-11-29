@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { getAdminSession } from '@/lib/auth';
 import { processDueOrderNotifications } from '@/lib/payment-fulfillment';
@@ -7,7 +8,10 @@ function isAuthorizedCronRequest(request: Request): boolean {
   const cronSecret = process.env.CRON_SECRET?.trim();
   if (!cronSecret) return false;
   const authHeader = request.headers.get('authorization') || '';
-  return authHeader === `Bearer ${cronSecret}`;
+  const expected = `Bearer ${cronSecret}`;
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  const actualBuf = Buffer.from(authHeader, 'utf8');
+  return expectedBuf.length === actualBuf.length && crypto.timingSafeEqual(expectedBuf, actualBuf);
 }
 
 export async function POST(request: Request) {
@@ -18,7 +22,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized worker trigger' }, { status: 401 });
     }
 
-    const origin = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || new URL(request.url).origin;
+    const origin =
+      process.env.APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.NEXTAUTH_URL ||
+      new URL(request.url).origin;
     const summary = await processDueOrderNotifications(origin, 25);
 
     return NextResponse.json({

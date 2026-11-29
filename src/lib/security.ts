@@ -84,7 +84,7 @@ export async function recordAdminAuditLog(input: AuditLogInput): Promise<void> {
 
 export interface EnvCheckItem {
   key: string;
-  category: 'database' | 'auth' | 'payments' | 'storage' | 'email' | 'app' | 'oauth';
+  category: 'database' | 'auth' | 'payments' | 'storage' | 'email' | 'app' | 'cron' | 'oauth';
   requiredInProd: boolean;
   configured: boolean;
   note?: string;
@@ -147,11 +147,32 @@ export function validateEnvironment(): EnvironmentHealthReport {
     { key: 'R2_SECRET_ACCESS_KEY', category: 'storage', requiredInProd: true, configured: Boolean(env.R2_SECRET_ACCESS_KEY) },
     { key: 'R2_BUCKET_PRIVATE', category: 'storage', requiredInProd: true, configured: Boolean(env.R2_BUCKET_PRIVATE) },
     { key: 'R2_BUCKET_PUBLIC', category: 'storage', requiredInProd: true, configured: Boolean(env.R2_BUCKET_PUBLIC) },
-    { key: 'SMTP_HOST', category: 'email', requiredInProd: true, configured: Boolean(env.SMTP_HOST) },
-    { key: 'SMTP_USER', category: 'email', requiredInProd: true, configured: Boolean(env.SMTP_USER) },
-    { key: 'SMTP_PASSWORD', category: 'email', requiredInProd: true, configured: Boolean(env.SMTP_PASSWORD || env.SMTP_PASS) },
-    { key: 'SMTP_FROM', category: 'email', requiredInProd: true, configured: Boolean(env.SMTP_FROM) },
-    { key: 'NEXT_PUBLIC_APP_URL', category: 'app', requiredInProd: true, configured: Boolean(env.NEXT_PUBLIC_APP_URL) },
+    { key: 'RESEND_API_KEY', category: 'email', requiredInProd: true, configured: Boolean(env.RESEND_API_KEY?.trim()) },
+    {
+      key: 'EMAIL_FROM',
+      category: 'email',
+      requiredInProd: false,
+      configured: Boolean(env.EMAIL_FROM?.trim()),
+      note: env.EMAIL_FROM?.trim() ? 'explicit' : 'defaults to Zivo AI <notifications@zivoai.in>',
+    },
+    {
+      key: 'NOTIFICATION_EMAIL',
+      category: 'email',
+      requiredInProd: true,
+      configured: Boolean(env.NOTIFICATION_EMAIL?.trim()),
+    },
+    {
+      key: 'APP_URL',
+      category: 'app',
+      requiredInProd: true,
+      configured: Boolean(env.APP_URL?.trim() || env.NEXT_PUBLIC_APP_URL?.trim()),
+    },
+    {
+      key: 'CRON_SECRET',
+      category: 'cron',
+      requiredInProd: true,
+      configured: Boolean(env.CRON_SECRET?.trim()),
+    },
     {
       key: 'GOOGLE_OAUTH',
       category: 'oauth',
@@ -172,8 +193,14 @@ export function validateEnvironment(): EnvironmentHealthReport {
   if (jwtSecret && !jwtStrong) {
     warnings.push('JWT_SECRET does not meet production strength requirements (>= 32 chars).');
   }
-  if (!env.SMTP_FROM) {
-    warnings.push('SMTP_FROM is unset; configure an authenticated sender aligned with SPF/DKIM/DMARC.');
+  if (!env.EMAIL_FROM?.trim()) {
+    warnings.push('EMAIL_FROM is unset; defaulting to "Zivo AI <notifications@zivoai.in>". Ensure zivoai.in is verified in Resend.');
+  }
+  if (!env.NOTIFICATION_EMAIL?.trim()) {
+    warnings.push('NOTIFICATION_EMAIL is unset; administrator order, enquiry, and delivery failure alerts will be skipped.');
+  }
+  if (!env.CRON_SECRET?.trim()) {
+    warnings.push('CRON_SECRET is unset; scheduled notification retry triggers via /api/cron/notifications will be rejected (401).');
   }
 
   return {

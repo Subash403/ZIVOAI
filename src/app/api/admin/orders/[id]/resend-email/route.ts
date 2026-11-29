@@ -37,7 +37,11 @@ export async function POST(
       update: { status: 'PENDING', nextAttemptAt: null, lockedAt: null, lastError: null },
     });
 
-    const origin = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || new URL(request.url).origin;
+    const origin =
+      process.env.APP_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.NEXTAUTH_URL ||
+      new URL(request.url).origin;
     const ok = await processOrderNotification(order.orderId, origin);
     const outbox = await prisma.orderNotification.findUnique({ where: { orderId: order.orderId } });
 
@@ -56,10 +60,10 @@ export async function POST(
       lastError: outbox?.lastError || null,
       message:
         outbox?.status === 'SENT'
-          ? 'Confirmation email dispatched via SMTP.'
+          ? 'Confirmation email dispatched via Resend.'
           : outbox?.status === 'SIMULATED'
-          ? 'Email simulated in non-production environment (SMTP not configured).'
-          : outbox?.lastError || 'Email dispatch failed; check SMTP configuration.',
+          ? 'Email simulated in non-production environment (RESEND_API_KEY not configured).'
+          : outbox?.lastError || 'Email dispatch failed; check Resend configuration.',
     });
   } catch (error: unknown) {
     return safeErrorResponse(error, 'Failed to resend order email', 500, 'admin:orders:resend-email');

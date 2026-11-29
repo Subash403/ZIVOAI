@@ -561,8 +561,8 @@ test('Phase 3, 4 & 5 (ZAI-024/026/079/084-091): Truthful email simulation, token
   const adminToken = signAuthToken({ userId: admin.id, email: admin.email, role: 'ADMIN', tokenVersion: 0 });
 
   try {
-    // 1. ZAI-024: Simulated email without SMTP does NOT set Order.notificationSent = true
-    if (!process.env.SMTP_HOST) {
+    // 1. ZAI-024: Simulated email without Resend API key does NOT set Order.notificationSent = true
+    if (!process.env.RESEND_API_KEY) {
       await sendOrderConfirmationNotification({
         orderId: order.orderId,
         studentName: customer.name,

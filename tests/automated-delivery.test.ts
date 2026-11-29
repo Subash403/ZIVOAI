@@ -141,8 +141,8 @@ test('Automated Delivery & Payment Fulfillment Idempotency', async (t) => {
     assert.ok(logs.length >= 1);
     assert.equal(logs[0].recipientEmail, 'test.student@example.com');
     assert.equal(logs[0].type, 'ORDER_CONFIRMATION');
-    // ZAI-024: Without configured SMTP in dev/test, logs must truthfully record SIMULATED (never SENT)
-    const expectedStatus = process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD ? 'SENT' : 'SIMULATED';
+    // ZAI-024: Without configured Resend API key in dev/test, logs must truthfully record SIMULATED (never SENT)
+    const expectedStatus = process.env.RESEND_API_KEY ? 'SENT' : 'SIMULATED';
     assert.equal(logs[0].status, expectedStatus);
   });
 

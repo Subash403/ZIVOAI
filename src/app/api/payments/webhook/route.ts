@@ -243,7 +243,11 @@ export async function POST(request: Request) {
     const updatedOrder = await fulfillVerifiedOrder({
       internalOrderId: order.orderId,
       razorpayPaymentId: payment.id,
-      origin: process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || new URL(request.url).origin,
+      origin:
+        process.env.APP_URL ||
+        process.env.NEXT_PUBLIC_APP_URL ||
+        process.env.NEXTAUTH_URL ||
+        new URL(request.url).origin,
     });
     await finishWebhookEvent(eventKey, 'PROCESSED');
     return NextResponse.json({

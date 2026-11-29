@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAdminSession, getAuthSession } from '@/lib/auth';
 import { syncEnquiryToGoogleSheets } from '@/lib/google-sheets';
-import { sendLeadConfirmationNotification } from '@/lib/notifications';
+import {
+  sendAdminNewEnquiryNotification,
+  sendLeadConfirmationNotification,
+} from '@/lib/notifications';
 import { validateEnquiryInput } from '@/lib/validation';
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/lib/rate-limit';
 import { safeErrorResponse } from '@/lib/security';
@@ -105,6 +108,24 @@ export async function POST(request: Request) {
       projectName: enquiry.projectName || enquiry.domain,
       phone: enquiry.phone,
     });
+
+    // 2.6 Notify administrator via NOTIFICATION_EMAIL (independent of customer enquiry response)
+    try {
+      await sendAdminNewEnquiryNotification({
+        leadId: enquiry.leadId,
+        studentName: enquiry.studentName,
+        customerEmail: enquiry.email,
+        phone: enquiry.phone,
+        college: enquiry.college,
+        projectName: enquiry.projectName,
+        domain: enquiry.domain,
+        technology: enquiry.technology,
+        deadline: enquiry.deadline,
+        requirements: enquiry.requirements,
+      });
+    } catch {
+      // Admin alert failure must never break enquiry creation
+    }
 
     // 3. Attempt Google Sheet synchronization asynchronously
     const submissionDate = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });

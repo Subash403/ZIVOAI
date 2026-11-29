@@ -1,6 +1,10 @@
 import { prisma } from '@/lib/prisma';
 import { createTimedReceiptToken } from '@/lib/auth';
-import { dispatchOrderConfirmationEmail } from '@/lib/notifications';
+import {
+  dispatchOrderConfirmationEmail,
+  sendAdminDeliveryFailureNotification,
+  sendAdminOrderPaidNotification,
+} from '@/lib/notifications';
 import { privateAssetExists } from '@/lib/storage';
 import { expireStaleReservations, releaseStockReservation } from '@/lib/stock-reservation';
 
@@ -150,11 +154,60 @@ export async function fulfillVerifiedOrder({
           ...(razorpayPaymentId ? { razorpayPaymentId } : {}),
         },
       });
+      try {
+        await sendAdminDeliveryFailureNotification({
+          orderId: preflightOrder.orderId,
+          studentName: preflightOrder.studentName,
+          customerEmail: preflightOrder.email,
+          projectName: preflightOrder.projectName,
+          amount: preflightOrder.amount,
+          failureCategory: 'STOCK_CONFLICT',
+          reason: 'Razorpay payment was captured, but project stock reached 0 units. Manual reconciliation or refund required.',
+        });
+      } catch {
+        // Admin alert failure must never mask payment reconciliation handling
+      }
     }
     throw error;
   }
 
   await processOrderNotification(result.order.orderId, origin);
+
+  // Trigger administrator alerts ONLY when order transitioned to PAID after server verification (outside DB transaction)
+  if (result.transitioned) {
+    try {
+      await sendAdminOrderPaidNotification({
+        orderId: result.order.orderId,
+        studentName: result.order.studentName,
+        customerEmail: result.order.email,
+        phone: result.order.phone,
+        projectName: result.order.projectName,
+        amount: result.order.amount,
+        deliveryStatus: result.order.deliveryStatus,
+        reconciliationStatus: result.order.reconciliationStatus,
+        razorpayPaymentId: result.order.razorpayPaymentId,
+      });
+    } catch {
+      // Admin notification failures are strictly independent of verified payment transactions
+    }
+
+    if (result.order.reconciliationStatus === 'ASSET_MISSING') {
+      try {
+        await sendAdminDeliveryFailureNotification({
+          orderId: result.order.orderId,
+          studentName: result.order.studentName,
+          customerEmail: result.order.email,
+          projectName: result.order.projectName,
+          amount: result.order.amount,
+          failureCategory: 'ASSET_MISSING',
+          reason: 'Payment captured, but the project deliverable file is missing from private storage.',
+        });
+      } catch {
+        // Admin alert failure must never reverse a verified payment
+      }
+    }
+  }
+
   return result.order;
 }
 
@@ -165,7 +218,10 @@ type NotificationOrder = {
   email: string;
   projectName: string;
   amount: number;
+  paymentStatus: string;
   downloadToken: string | null;
+  downloadTokenExpiry: Date | null;
+  downloadLimit: number;
   receiptTokenVersion: number;
   deliveryStatus: string;
   project: { salesType: string; downloadFileUrl: string | null };
@@ -193,8 +249,19 @@ export async function processOrderNotification(orderId: string, origin: string):
     where: { orderId },
     include: { project: true },
   })) as NotificationOrder | null;
-  if (!order) return false;
+  if (!order || order.paymentStatus !== 'PAID') {
+    await prisma.orderNotification.updateMany({
+      where: { orderId, status: 'PROCESSING' },
+      data: {
+        status: 'FAILED',
+        lockedAt: null,
+        lastError: 'Refused to send download email for unverified or non-PAID order.',
+      },
+    });
+    return false;
+  }
 
+  const baseOrigin = origin.replace(/\/$/, '');
   const isFixed = order.project.salesType === 'fixed';
   // ZAI-020: Verify private asset exists before sending download-ready link
   const assetAvailable =
@@ -217,12 +284,14 @@ export async function processOrderNotification(orderId: string, origin: string):
       projectName: order.projectName,
       amount: order.amount,
       assetAvailable,
+      downloadExpiresAt: order.downloadTokenExpiry,
+      downloadLimit: order.downloadLimit,
       downloadUrl:
         isFixed && assetAvailable
-          ? `${origin}/api/orders/download/${encodeURIComponent(order.orderId)}?token=${encodeURIComponent(receiptToken)}`
+          ? `${baseOrigin}/api/orders/download/${encodeURIComponent(order.orderId)}?token=${encodeURIComponent(receiptToken)}`
           : undefined,
-      receiptUrl: `${origin}/orders/confirmation/${encodeURIComponent(order.orderId)}?token=${encodeURIComponent(receiptToken)}`,
-      dashboardUrl: `${origin}/account`,
+      receiptUrl: `${baseOrigin}/orders/confirmation/${encodeURIComponent(order.orderId)}?token=${encodeURIComponent(receiptToken)}`,
+      dashboardUrl: `${baseOrigin}/account`,
     });
 
     if (!dispatchResult.ok) {
@@ -254,6 +323,19 @@ export async function processOrderNotification(orderId: string, origin: string):
         lastError: error instanceof Error ? error.message.slice(0, 500) : 'Notification failed',
       },
     });
+    try {
+      await sendAdminDeliveryFailureNotification({
+        orderId: order.orderId,
+        studentName: order.studentName,
+        customerEmail: order.email,
+        projectName: order.projectName,
+        amount: order.amount,
+        failureCategory: 'EMAIL_DELIVERY_FAILED',
+        reason: error instanceof Error ? error.message.slice(0, 300) : 'Customer confirmation email dispatch failed.',
+      });
+    } catch {
+      // Never block outbox error handling if admin alert fails
+    }
     return false;
   }
 }

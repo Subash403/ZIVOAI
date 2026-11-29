@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import {
-  verifyReceiptToken,
-  verifyAnyReceiptToken,
   getAdminSession,
   getCustomerSession,
+  verifyAnyReceiptToken,
 } from '@/lib/auth';
 import { publicOrderLookupWhere, resolvePublicOrderId } from '@/lib/order-lookup';
 import {
@@ -102,10 +101,9 @@ export async function GET(
       return NextResponse.json({ error: 'Order not found' }, { status: 404 });
     }
 
-    // 2. Authorization check: Valid receipt token, admin session, or authenticated customer owner
+    // 2. Authorization check: Valid receipt token (version-enforced), admin session, or authenticated customer owner
     const isTokenValid = token
-      ? verifyAnyReceiptToken(order.orderId, token, order.receiptTokenVersion) ||
-        verifyReceiptToken(order.orderId, token)
+      ? verifyAnyReceiptToken(order.orderId, token, order.receiptTokenVersion)
       : false;
 
     const adminSession = await getAdminSession(request);

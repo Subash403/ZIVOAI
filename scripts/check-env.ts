@@ -5,6 +5,7 @@ const report = validateEnvironment();
 console.log('=== Zivo AI Environment Validation (Redacted) ===');
 console.log(`NODE_ENV: ${report.nodeEnv}`);
 console.log(`Razorpay Mode: ${report.razorpayMode}`);
+console.log(`Email Provider: Resend (RESEND_API_KEY=${process.env.RESEND_API_KEY?.trim() ? 'SET' : 'UNSET'}, NOTIFICATION_EMAIL=${process.env.NOTIFICATION_EMAIL?.trim() ? 'SET' : 'UNSET'})`);
 console.log(`Ready for Production: ${report.readyForProduction ? 'YES' : 'NO'}`);
 
 console.log('\nChecks:');

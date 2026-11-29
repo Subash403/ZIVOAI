@@ -2,7 +2,11 @@ import { MetadataRoute } from 'next';
 import { prisma } from '@/lib/prisma';
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://zivo.ai';
+  const baseUrl = (
+    process.env.APP_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    'https://zivoai.in'
+  ).replace(/\/+$/, '');
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {

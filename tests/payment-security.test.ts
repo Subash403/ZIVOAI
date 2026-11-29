@@ -347,11 +347,11 @@ test('Notification outbox retries a failed delivery state', async () => {
   const order = await prisma.order.create({ data: { orderId: `NOTIFY_${suffix}`, studentName: 'x', email: 'notify@example.com', phone: '1', projectId: project.id, projectName: project.title, amount: 1, paymentStatus: 'PAID' } });
   await prisma.orderNotification.create({ data: { orderId: order.orderId, status: 'FAILED', nextAttemptAt: new Date(Date.now() - 1000), attemptCount: 1 } });
   try {
-    const smtpConfigured = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASSWORD);
+    const resendConfigured = Boolean(process.env.RESEND_API_KEY);
     assert.equal(await processOrderNotification(order.orderId, 'https://example.test'), true);
     assert.equal(
       (await prisma.orderNotification.findUnique({ where: { orderId: order.orderId } }))?.status,
-      smtpConfigured ? 'SENT' : 'SIMULATED'
+      resendConfigured ? 'SENT' : 'SIMULATED'
     );
   } finally {
     await prisma.notificationLog.deleteMany({ where: { orderId: order.orderId } });
