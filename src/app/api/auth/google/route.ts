@@ -1,16 +1,12 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { resolveSafeCustomerRedirect } from '@/lib/auth-redirect';
 
 const GOOGLE_STATE_COOKIE = 'google_oauth_state';
 
-function isSafeRedirectPath(value: string): boolean {
-  return value.startsWith('/') && !value.startsWith('//') && !value.includes('\\');
-}
-
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
-  const requestedTarget = searchParams.get('from') || '/account';
-  const redirectTarget = isSafeRedirectPath(requestedTarget) ? requestedTarget : '/account';
+  const redirectTarget = resolveSafeCustomerRedirect(searchParams.get('from'), '/');
 
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;

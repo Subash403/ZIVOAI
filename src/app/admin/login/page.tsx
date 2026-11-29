@@ -1,8 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Lock, Mail, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, Loader2, AlertCircle, ShieldCheck, Home } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import { BRAND_ASSETS } from '@/lib/brand';
 
@@ -145,7 +146,14 @@ export default function AdminLoginPage() {
             </div>
           </form>
 
-          <div className="pt-4 border-t border-slate-100 text-center">
+          <div className="pt-4 border-t border-slate-100 space-y-3 text-center">
+            <Link
+              href="/"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:border-[#0089CF]/40 hover:bg-[#F0F9FF] hover:text-[#0073B0]"
+            >
+              <Home className="h-3.5 w-3.5 text-[#0089CF]" aria-hidden="true" />
+              Go to Home
+            </Link>
             <p className="text-[11px] text-slate-400 leading-relaxed">
               Administrative sessions are cryptographically signed and logged. Customer accounts cannot sign in through this console.
             </p>

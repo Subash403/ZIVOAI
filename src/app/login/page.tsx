@@ -13,8 +13,10 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Home,
 } from 'lucide-react';
 import { notifyAuthStateChanged } from '@/lib/auth-client';
+import { resolveSafeCustomerRedirect } from '@/lib/auth-redirect';
 import BrandLogo from '@/components/BrandLogo';
 import { BRAND_ASSETS } from '@/lib/brand';
 
@@ -52,7 +54,8 @@ export function LoginFormContent({ defaultMode }: { defaultMode?: 'login' | 'reg
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const from = searchParams.get('from') || '/account';
+  const rawFrom = searchParams.get('from');
+  const from = resolveSafeCustomerRedirect(rawFrom, '/');
   const noticeParam = searchParams.get('notice');
   const errorParam = searchParams.get('error');
   const tabParam = searchParams.get('tab');
@@ -117,6 +120,7 @@ export function LoginFormContent({ defaultMode }: { defaultMode?: 'login' | 'reg
         } else {
           router.push(from);
         }
+        router.refresh();
       }, 450);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid email or password');
@@ -148,6 +152,7 @@ export function LoginFormContent({ defaultMode }: { defaultMode?: 'login' | 'reg
       setSuccess('Account created! Redirecting to your destination...');
       setTimeout(() => {
         router.push(from);
+        router.refresh();
       }, 450);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Registration failed');
@@ -448,6 +453,16 @@ export function LoginFormContent({ defaultMode }: { defaultMode?: 'login' | 'reg
               </button>
             </form>
           )}
+
+          <div className="border-t border-slate-100 pt-4">
+            <Link
+              href="/"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition-colors hover:border-[#0089CF]/40 hover:bg-[#F0F9FF] hover:text-[#0073B0]"
+            >
+              <Home className="h-3.5 w-3.5 text-[#0089CF]" aria-hidden="true" />
+              Go to Home
+            </Link>
+          </div>
           </div>
         </div>
       </div>

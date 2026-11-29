@@ -27,6 +27,7 @@ export async function POST(request: Request) {
     success: true,
     message: allDevices ? 'Signed out from all sessions.' : 'Logged out successfully',
   });
+  response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
   clearSessionCookie(response, 'ALL');
   return response;
 }

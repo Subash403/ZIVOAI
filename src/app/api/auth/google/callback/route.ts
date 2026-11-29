@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { prisma } from '@/lib/prisma';
 import { signAuthToken, CUSTOMER_TOKEN_COOKIE_NAME } from '@/lib/auth';
+import { resolveSafeCustomerRedirect } from '@/lib/auth-redirect';
 
 const GOOGLE_STATE_COOKIE = 'google_oauth_state';
 
@@ -33,19 +34,11 @@ export async function GET(request: Request) {
     return response;
   }
 
-  let targetUrl = '/account';
+  let targetUrl = '/';
   if (stateRaw) {
     try {
       const decoded = JSON.parse(Buffer.from(stateRaw, 'base64url').toString('utf-8'));
-      if (
-        decoded?.from &&
-        typeof decoded.from === 'string' &&
-        decoded.from.startsWith('/') &&
-        !decoded.from.startsWith('//') &&
-        !decoded.from.includes('\\')
-      ) {
-        targetUrl = decoded.from;
-      }
+      targetUrl = resolveSafeCustomerRedirect(decoded?.from, '/');
     } catch {
       // ignore state parse errors
     }

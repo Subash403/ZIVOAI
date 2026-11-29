@@ -25,6 +25,7 @@ import {
   Receipt,
   ShieldCheck,
   RefreshCw,
+  Home,
 } from 'lucide-react';
 import { UserProfile, CUSTOM_PROJECT_STAGES, CustomProjectStage } from '@/types';
 import { formatCurrency, formatDate } from '@/lib/utils';
@@ -175,7 +176,8 @@ export default function AccountPage() {
 
       const authData = authRes.ok ? await authRes.json() : null;
       if (!authData?.authenticated || !authData.user) {
-        router.push('/login?from=/account');
+        setUser(null);
+        router.replace('/login?from=/account');
         return;
       }
 
@@ -216,7 +218,19 @@ export default function AccountPage() {
     const timer = window.setTimeout(() => {
       void loadAccountData();
     }, 0);
-    return () => window.clearTimeout(timer);
+
+    // Prevent browser back/forward cache (bfcache) from showing stale authenticated dashboard content after logout
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void loadAccountData();
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
   }, [loadAccountData]);
 
   const handleLogout = async (allDevices = false) => {
@@ -232,7 +246,7 @@ export default function AccountPage() {
       setOrders([]);
       setCustomProjects([]);
       notifyAuthStateChanged();
-      router.replace('/');
+      router.replace('/login');
       router.refresh();
     } catch (err) {
       console.error('Logout error:', err);
@@ -280,7 +294,7 @@ export default function AccountPage() {
     }
   };
 
-  if (loading) {
+  if (loading || !user) {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center space-y-3 pt-28 sm:pt-32">
         <Loader2 className="w-8 h-8 text-[#0089CF] animate-spin" />
@@ -314,6 +328,14 @@ export default function AccountPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/"
+            aria-label="Go to Home"
+            className="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:border-[#0089CF]/40 hover:bg-[#F0F9FF] hover:text-[#0073B0] text-slate-700 shadow-xs transition-all"
+          >
+            <Home className="w-3.5 h-3.5 text-[#0089CF]" aria-hidden="true" />
+            Home
+          </Link>
           <button
             type="button"
             onClick={loadAccountData}

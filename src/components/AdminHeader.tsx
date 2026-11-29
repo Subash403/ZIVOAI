@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { LogOut, UserRound, Menu, ShieldCheck } from 'lucide-react';
+import { LogOut, UserRound, Menu, ShieldCheck, Home } from 'lucide-react';
 import { notifyAuthStateChanged } from '@/lib/auth-client';
 
 interface AdminHeaderProps {
@@ -14,16 +15,32 @@ export default function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps)
   const [loggingOut, setLoggingOut] = useState(false);
   const [adminUser, setAdminUser] = useState<{ email: string; name: string } | null>(null);
 
+  const verifyAdminSession = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      const data = res.ok ? await res.json() : null;
+      if (data?.authenticated && data.user && data.user.role === 'ADMIN') {
+        setAdminUser({ email: data.user.email, name: data.user.name });
+      } else {
+        setAdminUser(null);
+        router.replace('/admin/login');
+      }
+    } catch {
+      // Keep current header state on transient network error
+    }
+  }, [router]);
+
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.authenticated && data.user && data.user.role === 'ADMIN') {
-          setAdminUser({ email: data.user.email, name: data.user.name });
-        }
-      })
-      .catch(() => {});
-  }, []);
+    void verifyAdminSession();
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void verifyAdminSession();
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, [verifyAdminSession]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -58,7 +75,16 @@ export default function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps)
         </span>
       </div>
 
-      <div className="flex items-center gap-3 sm:gap-4">
+      <div className="flex items-center gap-2.5 sm:gap-3.5">
+        <Link
+          href="/"
+          aria-label="Go to Home"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-1.5 text-xs font-bold text-[#374151] transition-colors hover:border-[#0089CF] hover:bg-[#F0F9FF] hover:text-[#0073B0]"
+        >
+          <Home className="h-3.5 w-3.5 text-[#0089CF]" aria-hidden="true" />
+          <span>Home</span>
+        </Link>
+
         <div className="flex items-center gap-2 text-xs font-semibold text-[#374151]">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#0089CF]/30 bg-[#F0F9FF] text-[#0089CF]">
             <UserRound className="h-4 w-4" aria-hidden="true" />
