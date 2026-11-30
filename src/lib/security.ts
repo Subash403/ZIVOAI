@@ -177,7 +177,16 @@ export function validateEnvironment(): EnvironmentHealthReport {
       key: 'GOOGLE_OAUTH',
       category: 'oauth',
       requiredInProd: false,
-      configured: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
+      configured: Boolean(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim()),
+    },
+    {
+      key: 'GOOGLE_OAUTH_REDIRECT_URI',
+      category: 'oauth',
+      requiredInProd: false,
+      configured: Boolean(env.GOOGLE_OAUTH_REDIRECT_URI?.trim()),
+      note: env.GOOGLE_OAUTH_REDIRECT_URI?.trim()
+        ? 'explicit'
+        : 'defaults to https://www.zivoai.in/api/auth/google/callback',
     },
   ];
 

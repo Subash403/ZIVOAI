@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import {
+  clearSessionCookie,
   hashPassword,
-  signAuthToken,
-  ADMIN_TOKEN_COOKIE_NAME,
-  CUSTOMER_TOKEN_COOKIE_NAME,
+  setSessionCookie,
 } from '@/lib/auth';
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from '@/lib/rate-limit';
 
@@ -90,14 +89,6 @@ export async function POST(request: Request) {
       },
     });
 
-    const token = signAuthToken({
-      userId: user.id,
-      email: user.email,
-      role: 'CUSTOMER',
-      name: user.name,
-      tokenVersion: user.tokenVersion,
-    });
-
     const response = NextResponse.json(
       {
         success: true,
@@ -111,16 +102,16 @@ export async function POST(request: Request) {
       },
       { status: 201 }
     );
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    response.headers.set('Pragma', 'no-cache');
 
-    response.cookies.delete(ADMIN_TOKEN_COOKIE_NAME);
-    response.cookies.set({
-      name: CUSTOMER_TOKEN_COOKIE_NAME,
-      value: token,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
+    clearSessionCookie(response, 'ADMIN');
+    setSessionCookie(response, {
+      userId: user.id,
+      email: user.email,
+      role: 'CUSTOMER',
+      name: user.name,
+      tokenVersion: user.tokenVersion,
     });
 
     return response;

@@ -3,9 +3,16 @@ import type { NextRequest } from 'next/server';
 import {
   ADMIN_TOKEN_COOKIE_NAME,
   CUSTOMER_TOKEN_COOKIE_NAME,
+  clearSessionCookie,
   verifyAdminToken,
   verifyAuthToken,
-} from './lib/auth';
+} from './lib/auth-core';
+
+function withNoStore(response: NextResponse): NextResponse {
+  response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  response.headers.set('Pragma', 'no-cache');
+  return response;
+}
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -21,15 +28,19 @@ export function proxy(request: NextRequest) {
     if (pathname === '/admin/login') {
       // Authenticated administrators are redirected straight to /admin
       if (adminSession && adminSession.role === 'ADMIN') {
-        return NextResponse.redirect(new URL('/admin', request.url));
+        return withNoStore(NextResponse.redirect(new URL('/admin', request.url)));
       }
       // Authenticated customers without admin role are redirected away from admin login
       if (customerSession && customerSession.role === 'CUSTOMER') {
         const accountUrl = new URL('/account', request.url);
         accountUrl.searchParams.set('notice', 'admin_access_restricted');
-        return NextResponse.redirect(accountUrl);
+        return withNoStore(NextResponse.redirect(accountUrl));
       }
-      return NextResponse.next();
+      const response = NextResponse.next();
+      if (adminToken && !adminSession) {
+        clearSessionCookie(response, 'ADMIN');
+      }
+      return withNoStore(response);
     }
 
     // For all other /admin routes (/admin, /admin/projects, /admin/orders, etc.):
@@ -38,16 +49,20 @@ export function proxy(request: NextRequest) {
       if (customerSession && customerSession.role === 'CUSTOMER') {
         const accountUrl = new URL('/account', request.url);
         accountUrl.searchParams.set('notice', 'admin_access_restricted');
-        return NextResponse.redirect(accountUrl);
+        const response = NextResponse.redirect(accountUrl);
+        if (adminToken && !adminSession) {
+          clearSessionCookie(response, 'ADMIN');
+        }
+        return withNoStore(response);
       }
       // Unauthenticated visitors are redirected to /admin/login
       const loginUrl = new URL('/admin/login', request.url);
       loginUrl.searchParams.set('from', pathname);
       const response = NextResponse.redirect(loginUrl);
       if (adminToken && !adminSession) {
-        response.cookies.delete(ADMIN_TOKEN_COOKIE_NAME);
+        clearSessionCookie(response, 'ADMIN');
       }
-      return response;
+      return withNoStore(response);
     }
   }
 
@@ -55,8 +70,9 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith('/account') || pathname.startsWith('/checkout')) {
     const customerToken = request.cookies.get(CUSTOMER_TOKEN_COOKIE_NAME)?.value;
     const adminToken = request.cookies.get(ADMIN_TOKEN_COOKIE_NAME)?.value;
-    const token = customerToken || adminToken;
-    const session = token ? verifyAuthToken(token) : null;
+    const customerSession = customerToken ? verifyAuthToken(customerToken) : null;
+    const adminSession = adminToken ? verifyAdminToken(adminToken) : null;
+    const session = customerSession || adminSession;
 
     if (!session) {
       const loginUrl = new URL('/login', request.url);
@@ -65,17 +81,17 @@ export function proxy(request: NextRequest) {
         loginUrl.searchParams.set('notice', 'auth_required');
       }
       const response = NextResponse.redirect(loginUrl);
-      if (customerToken) {
-        response.cookies.delete(CUSTOMER_TOKEN_COOKIE_NAME);
+      if (customerToken && !customerSession) {
+        clearSessionCookie(response, 'CUSTOMER');
       }
-      return response;
+      if (adminToken && !adminSession) {
+        clearSessionCookie(response, 'ADMIN');
+      }
+      return withNoStore(response);
     }
   }
 
-  const response = NextResponse.next();
-  response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
-  response.headers.set('Pragma', 'no-cache');
-  return response;
+  return withNoStore(NextResponse.next());
 }
 
 export const config = {

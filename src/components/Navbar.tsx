@@ -182,7 +182,13 @@ export default function Navbar() {
       setUser(null);
       loadUser();
     };
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        loadUser();
+      }
+    };
     window.addEventListener(AUTH_STATE_CHANGED_EVENT, handleAuthStateChanged);
+    window.addEventListener('pageshow', handlePageShow);
 
     const handleScroll = () => setScrolled(window.scrollY > 16);
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -214,6 +220,7 @@ export default function Navbar() {
     return () => {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener(AUTH_STATE_CHANGED_EVENT, handleAuthStateChanged);
+      window.removeEventListener('pageshow', handlePageShow);
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handleClickOutside);
     };

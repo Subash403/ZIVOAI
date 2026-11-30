@@ -16,6 +16,24 @@ function isLocalDevHost(hostname: string): boolean {
   return LOCAL_DEV_HOSTS.has(hostname.toLowerCase());
 }
 
+export interface GoogleOAuthCredentials {
+  clientId: string;
+  clientSecret: string;
+}
+
+/**
+ * Reads and trims server-only Google OAuth credentials from environment variables.
+ * Never logs or exposes credentials. Returns null if either variable is unset or blank.
+ */
+export function getGoogleOAuthCredentials(): GoogleOAuthCredentials | null {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim() || '';
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || '';
+  if (!clientId || !clientSecret) {
+    return null;
+  }
+  return { clientId, clientSecret };
+}
+
 /**
  * Validates an explicit GOOGLE_OAUTH_REDIRECT_URI override.
  * Enforces exact callback path, HTTPS in production, and approved host allowlist.

@@ -116,7 +116,7 @@ export async function GET(request: Request) {
     const netSalesBeforeFees = Math.max(0, grossPaidSales - refundedAmount);
     const envReport = validateEnvironment();
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       refreshedAt: new Date().toISOString(),
       stats: {
@@ -148,6 +148,9 @@ export async function GET(request: Request) {
       recentEnquiries,
       recentAuditLogs,
     });
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    response.headers.set('Pragma', 'no-cache');
+    return response;
   } catch (error: unknown) {
     return safeErrorResponse(error, 'Failed to load dashboard metrics', 500, 'admin:dashboard');
   }

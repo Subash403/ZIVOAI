@@ -2,36 +2,50 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { LogOut, UserRound, Menu, ShieldCheck, Home } from 'lucide-react';
 import { notifyAuthStateChanged } from '@/lib/auth-client';
 
 interface AdminHeaderProps {
+  adminUser?: { email: string; name: string } | null;
   onToggleMobileSidebar?: () => void;
+  onLogoutStart?: () => void;
 }
 
-export default function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps) {
-  const router = useRouter();
+export default function AdminHeader({
+  adminUser: initialAdminUser,
+  onToggleMobileSidebar,
+  onLogoutStart,
+}: AdminHeaderProps) {
   const [loggingOut, setLoggingOut] = useState(false);
-  const [adminUser, setAdminUser] = useState<{ email: string; name: string } | null>(null);
+  const [adminUser, setAdminUser] = useState<{ email: string; name: string } | null>(
+    initialAdminUser ?? null
+  );
+
+  useEffect(() => {
+    if (initialAdminUser !== undefined) {
+      setAdminUser(initialAdminUser);
+    }
+  }, [initialAdminUser]);
 
   const verifyAdminSession = useCallback(async () => {
     try {
-      const res = await fetch('/api/auth/me', { cache: 'no-store' });
+      const res = await fetch('/api/auth/me?scope=admin', { cache: 'no-store' });
       const data = res.ok ? await res.json() : null;
       if (data?.authenticated && data.user && data.user.role === 'ADMIN') {
         setAdminUser({ email: data.user.email, name: data.user.name });
       } else {
         setAdminUser(null);
-        router.replace('/admin/login');
+        window.location.replace('/admin/login');
       }
     } catch {
       // Keep current header state on transient network error
     }
-  }, [router]);
+  }, []);
 
   useEffect(() => {
-    void verifyAdminSession();
+    if (initialAdminUser === undefined) {
+      void verifyAdminSession();
+    }
 
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
@@ -40,17 +54,22 @@ export default function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps)
     };
     window.addEventListener('pageshow', handlePageShow);
     return () => window.removeEventListener('pageshow', handlePageShow);
-  }, [verifyAdminSession]);
+  }, [initialAdminUser, verifyAdminSession]);
 
   const handleLogout = async () => {
     setLoggingOut(true);
     try {
-      const response = await fetch('/api/auth/logout', { method: 'POST', cache: 'no-store' });
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'ADMIN' }),
+        cache: 'no-store',
+      });
       if (!response.ok) throw new Error('Logout failed');
       setAdminUser(null);
+      onLogoutStart?.();
       notifyAuthStateChanged();
-      router.replace('/admin/login');
-      router.refresh();
+      window.location.replace('/admin/login');
     } catch {
       setLoggingOut(false);
     }
@@ -98,6 +117,7 @@ export default function AdminHeader({ onToggleMobileSidebar }: AdminHeaderProps)
           type="button"
           onClick={handleLogout}
           disabled={loggingOut}
+          aria-label="Logout"
           className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-1.5 text-xs font-bold text-[#374151] transition-colors hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#ED1C24] disabled:opacity-50"
         >
           <LogOut className="h-3.5 w-3.5" aria-hidden="true" />

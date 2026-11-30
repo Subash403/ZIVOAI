@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -131,7 +130,6 @@ function formatDeliveryLabel(status: string): string {
 }
 
 export default function AccountPage() {
-  const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [customProjects, setCustomProjects] = useState<CustomProjectSummary[]>([]);
@@ -177,7 +175,9 @@ export default function AccountPage() {
       const authData = authRes.ok ? await authRes.json() : null;
       if (!authData?.authenticated || !authData.user) {
         setUser(null);
-        router.replace('/login?from=/account');
+        setOrders([]);
+        setCustomProjects([]);
+        window.location.replace('/login?from=/account');
         return;
       }
 
@@ -212,7 +212,7 @@ export default function AccountPage() {
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -222,6 +222,8 @@ export default function AccountPage() {
     // Prevent browser back/forward cache (bfcache) from showing stale authenticated dashboard content after logout
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
+        setUser(null);
+        setLoading(true);
         void loadAccountData();
       }
     };
@@ -235,10 +237,11 @@ export default function AccountPage() {
 
   const handleLogout = async (allDevices = false) => {
     try {
+      const scope = user?.role === 'ADMIN' ? 'ADMIN' : 'CUSTOMER';
       const response = await fetch('/api/auth/logout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ allDevices }),
+        body: JSON.stringify({ scope, allDevices }),
         cache: 'no-store',
       });
       if (!response.ok) throw new Error('Logout failed');
@@ -246,8 +249,7 @@ export default function AccountPage() {
       setOrders([]);
       setCustomProjects([]);
       notifyAuthStateChanged();
-      router.replace('/login');
-      router.refresh();
+      window.location.replace('/');
     } catch (err) {
       console.error('Logout error:', err);
     }

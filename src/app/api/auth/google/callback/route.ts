@@ -6,6 +6,7 @@ import { resolveSafeCustomerRedirect } from '@/lib/auth-redirect';
 import {
   applyOAuthNoStoreHeaders,
   clearGoogleOAuthStateCookie,
+  getGoogleOAuthCredentials,
   GOOGLE_STATE_COOKIE,
   PRIMARY_PRODUCTION_ORIGIN,
   resolveGoogleOAuthAppOrigin,
@@ -99,12 +100,11 @@ export async function GET(request: Request) {
     );
   }
 
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-
-  if (!clientId || !clientSecret) {
+  const credentials = getGoogleOAuthCredentials();
+  if (!credentials) {
     return redirectAndClearState('/login?error=oauth_configuration_missing', appOrigin);
   }
+  const { clientId, clientSecret } = credentials;
 
   try {
     // 1. Exchange code for access token using the exact same resolved redirect_uri

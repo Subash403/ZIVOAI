@@ -160,11 +160,14 @@ export async function GET(request: Request) {
       timeline: cp.timeline,
     }));
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       orders: sanitizedOrders,
       customProjects: sanitizedCustomProjects,
     });
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    response.headers.set('Pragma', 'no-cache');
+    return response;
   } catch (error: unknown) {
     return safeErrorResponse(error, 'Failed to fetch customer orders', 500, 'account:orders');
   }

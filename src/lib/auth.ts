@@ -1,71 +1,35 @@
-import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
+import {
+  ADMIN_TOKEN_COOKIE_NAME,
+  CUSTOMER_TOKEN_COOKIE_NAME,
+  TOKEN_COOKIE_NAME,
+  getJwtSecret,
+  signAuthToken,
+  verifyAuthToken,
+  signAdminToken,
+  verifyAdminToken,
+  setSessionCookie,
+  clearSessionCookie,
+  type AuthPayload,
+  type AdminPayload,
+} from './auth-core';
 
-export const ADMIN_TOKEN_COOKIE_NAME = 'admin_session_token';
-export const CUSTOMER_TOKEN_COOKIE_NAME = 'customer_session_token';
-export const TOKEN_COOKIE_NAME = ADMIN_TOKEN_COOKIE_NAME;
-
-export function getJwtSecret(): string {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new Error('CRITICAL SECURITY ERROR: JWT_SECRET environment variable is missing in production.');
-    }
-    return 'dev-secret-key-for-local-testing-only-32-chars-minimum';
-  }
-  if (
-    process.env.NODE_ENV === 'production' &&
-    (secret.length < 32 ||
-      secret.toLowerCase().includes('fallback') ||
-      secret.toLowerCase().includes('change-in-production'))
-  ) {
-    throw new Error(
-      'CRITICAL SECURITY ERROR: Insecure or too-short JWT_SECRET in production. Minimum 32 characters required.'
-    );
-  }
-  return secret;
-}
-
-export interface AuthPayload {
-  userId: string;
-  email: string;
-  role: 'ADMIN' | 'CUSTOMER';
-  name?: string;
-  tokenVersion?: number;
-}
-
-export type AdminPayload = AuthPayload;
-
-export function signAuthToken(payload: AuthPayload): string {
-  return jwt.sign(payload, getJwtSecret(), { expiresIn: '7d' });
-}
-
-export function verifyAuthToken(token: string): AuthPayload | null {
-  try {
-    return jwt.verify(token, getJwtSecret()) as AuthPayload;
-  } catch {
-    return null;
-  }
-}
-
-export function signAdminToken(payload: { userId: string; email: string; role: string }): string {
-  return signAuthToken({
-    userId: payload.userId,
-    email: payload.email,
-    role: (payload.role as 'ADMIN' | 'CUSTOMER') || 'ADMIN',
-  });
-}
-
-export function verifyAdminToken(token: string): AdminPayload | null {
-  const payload = verifyAuthToken(token);
-  if (payload && payload.role === 'ADMIN') {
-    return payload;
-  }
-  return null;
-}
+export {
+  ADMIN_TOKEN_COOKIE_NAME,
+  CUSTOMER_TOKEN_COOKIE_NAME,
+  TOKEN_COOKIE_NAME,
+  getJwtSecret,
+  signAuthToken,
+  verifyAuthToken,
+  signAdminToken,
+  verifyAdminToken,
+  setSessionCookie,
+  clearSessionCookie,
+  type AuthPayload,
+  type AdminPayload,
+};
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 10);
@@ -75,102 +39,170 @@ export async function comparePassword(password: string, hash: string): Promise<b
   return bcrypt.compare(password, hash);
 }
 
-export async function getAdminSession(request?: Request): Promise<AdminPayload | null> {
-  if (request) {
-    const cookieHeader = request.headers.get('cookie') || '';
-    const match = cookieHeader.match(new RegExp(`${ADMIN_TOKEN_COOKIE_NAME}=([^;]+)`));
-    if (match?.[1]) {
-      return verifyAdminToken(match[1]);
-    }
-    const authHeader = request.headers.get('authorization') || '';
-    if (authHeader.startsWith('Bearer ')) {
-      return verifyAdminToken(authHeader.slice(7));
-    }
-  }
+function extractCookieValue(cookieHeader: string, cookieName: string): string | null {
+  if (!cookieHeader) return null;
+  const escaped = cookieName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${escaped}=([^;]+)`));
+  return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
+async function isSessionTokenVersionActive(
+  payload: AuthPayload | null,
+  requiredRole?: 'ADMIN' | 'CUSTOMER'
+): Promise<boolean> {
+  if (!payload) return false;
+  if (requiredRole && payload.role !== requiredRole) return false;
+  // Synthetic tokens without tokenVersion (e.g., legacy or unit-test helper tokens) remain valid by signature.
+  if (payload.tokenVersion === undefined) return true;
 
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get(ADMIN_TOKEN_COOKIE_NAME)?.value;
-    if (!token) return null;
-    return verifyAdminToken(token);
+    const { prisma } = await import('@/lib/prisma');
+    const dbUser = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { role: true, tokenVersion: true },
+    });
+    if (!dbUser) return false;
+    if (requiredRole && dbUser.role !== requiredRole) return false;
+    return dbUser.tokenVersion === payload.tokenVersion;
   } catch {
-    return null;
+    return false;
   }
 }
 
-export async function getCustomerSession(request?: Request): Promise<AuthPayload | null> {
+export interface SessionLookupOptions {
+  checkRevocation?: boolean;
+}
+
+export async function getAdminSession(
+  request?: Request,
+  options: SessionLookupOptions = {}
+): Promise<AdminPayload | null> {
+  const checkRevocation = options.checkRevocation !== false;
+  let payload: AdminPayload | null = null;
+
   if (request) {
     const cookieHeader = request.headers.get('cookie') || '';
-    const customerMatch = cookieHeader.match(new RegExp(`${CUSTOMER_TOKEN_COOKIE_NAME}=([^;]+)`));
-    if (customerMatch?.[1]) {
-      const payload = verifyAuthToken(customerMatch[1]);
-      if (payload) return payload;
+    const adminCookie = extractCookieValue(cookieHeader, ADMIN_TOKEN_COOKIE_NAME);
+    if (adminCookie) {
+      payload = verifyAdminToken(adminCookie);
+    } else {
+      const authHeader = request.headers.get('authorization') || '';
+      if (authHeader.startsWith('Bearer ')) {
+        payload = verifyAdminToken(authHeader.slice(7));
+      }
     }
-    const adminMatch = cookieHeader.match(new RegExp(`${ADMIN_TOKEN_COOKIE_NAME}=([^;]+)`));
-    if (adminMatch?.[1]) {
-      return verifyAuthToken(adminMatch[1]);
-    }
-    const authHeader = request.headers.get('authorization') || '';
-    if (authHeader.startsWith('Bearer ')) {
-      return verifyAuthToken(authHeader.slice(7));
+  } else {
+    try {
+      const cookieStore = await cookies();
+      const token = cookieStore.get(ADMIN_TOKEN_COOKIE_NAME)?.value;
+      if (token) {
+        payload = verifyAdminToken(token);
+      }
+    } catch {
+      return null;
     }
   }
 
-  try {
-    const cookieStore = await cookies();
-    const customerToken = cookieStore.get(CUSTOMER_TOKEN_COOKIE_NAME)?.value;
-    if (customerToken) {
-      const payload = verifyAuthToken(customerToken);
-      if (payload) return payload;
-    }
-    const adminToken = cookieStore.get(ADMIN_TOKEN_COOKIE_NAME)?.value;
-    if (adminToken) {
-      return verifyAuthToken(adminToken);
-    }
-    return null;
-  } catch {
+  if (!payload) return null;
+  if (checkRevocation && !(await isSessionTokenVersionActive(payload, 'ADMIN'))) {
     return null;
   }
+  return payload;
 }
 
-export async function getAuthSession(request?: Request): Promise<AuthPayload | null> {
-  return getCustomerSession(request);
-}
+export async function getCustomerOnlySession(
+  request?: Request,
+  options: SessionLookupOptions = {}
+): Promise<AuthPayload | null> {
+  const checkRevocation = options.checkRevocation !== false;
+  let payload: AuthPayload | null = null;
 
-
-export function setSessionCookie(response: NextResponse, payload: AuthPayload): void {
-  const token = signAuthToken(payload);
-  const cookieName = payload.role === 'ADMIN' ? ADMIN_TOKEN_COOKIE_NAME : CUSTOMER_TOKEN_COOKIE_NAME;
-  const isProduction = process.env.NODE_ENV === 'production';
-
-  response.cookies.set({
-    name: cookieName,
-    value: token,
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 60 * 60 * 24 * 7, // 7 days
-  });
-}
-
-export function clearSessionCookie(response: NextResponse, role: 'ADMIN' | 'CUSTOMER' | 'ALL' = 'ALL'): void {
-  const cookieOptions = {
-    value: '',
-    expires: new Date(0),
-    maxAge: 0,
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax' as const,
-    path: '/',
-  };
-
-  if (role === 'ADMIN' || role === 'ALL') {
-    response.cookies.set({ name: ADMIN_TOKEN_COOKIE_NAME, ...cookieOptions });
+  if (request) {
+    const cookieHeader = request.headers.get('cookie') || '';
+    const customerCookie = extractCookieValue(cookieHeader, CUSTOMER_TOKEN_COOKIE_NAME);
+    if (customerCookie) {
+      const verified = verifyAuthToken(customerCookie);
+      if (verified && verified.role === 'CUSTOMER') {
+        payload = verified;
+      }
+    }
+  } else {
+    try {
+      const cookieStore = await cookies();
+      const customerToken = cookieStore.get(CUSTOMER_TOKEN_COOKIE_NAME)?.value;
+      if (customerToken) {
+        const verified = verifyAuthToken(customerToken);
+        if (verified && verified.role === 'CUSTOMER') {
+          payload = verified;
+        }
+      }
+    } catch {
+      return null;
+    }
   }
-  if (role === 'CUSTOMER' || role === 'ALL') {
-    response.cookies.set({ name: CUSTOMER_TOKEN_COOKIE_NAME, ...cookieOptions });
+
+  if (!payload) return null;
+  if (checkRevocation && !(await isSessionTokenVersionActive(payload, 'CUSTOMER'))) {
+    return null;
   }
+  return payload;
+}
+
+export async function getCustomerSession(
+  request?: Request,
+  options: SessionLookupOptions = {}
+): Promise<AuthPayload | null> {
+  const checkRevocation = options.checkRevocation !== false;
+  let payload: AuthPayload | null = null;
+
+  if (request) {
+    const cookieHeader = request.headers.get('cookie') || '';
+    const customerCookie = extractCookieValue(cookieHeader, CUSTOMER_TOKEN_COOKIE_NAME);
+    if (customerCookie) {
+      payload = verifyAuthToken(customerCookie);
+    }
+    if (!payload) {
+      const adminCookie = extractCookieValue(cookieHeader, ADMIN_TOKEN_COOKIE_NAME);
+      if (adminCookie) {
+        payload = verifyAuthToken(adminCookie);
+      }
+    }
+    if (!payload) {
+      const authHeader = request.headers.get('authorization') || '';
+      if (authHeader.startsWith('Bearer ')) {
+        payload = verifyAuthToken(authHeader.slice(7));
+      }
+    }
+  } else {
+    try {
+      const cookieStore = await cookies();
+      const customerToken = cookieStore.get(CUSTOMER_TOKEN_COOKIE_NAME)?.value;
+      if (customerToken) {
+        payload = verifyAuthToken(customerToken);
+      }
+      if (!payload) {
+        const adminToken = cookieStore.get(ADMIN_TOKEN_COOKIE_NAME)?.value;
+        if (adminToken) {
+          payload = verifyAuthToken(adminToken);
+        }
+      }
+    } catch {
+      return null;
+    }
+  }
+
+  if (!payload) return null;
+  if (checkRevocation && !(await isSessionTokenVersionActive(payload))) {
+    return null;
+  }
+  return payload;
+}
+
+export async function getAuthSession(
+  request?: Request,
+  options: SessionLookupOptions = {}
+): Promise<AuthPayload | null> {
+  return getCustomerSession(request, options);
 }
 
 export function hashSensitiveToken(rawToken: string): string {

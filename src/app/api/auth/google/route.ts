@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { resolveSafeCustomerRedirect } from '@/lib/auth-redirect';
 import {
   applyOAuthNoStoreHeaders,
+  getGoogleOAuthCredentials,
   GOOGLE_STATE_COOKIE,
   GOOGLE_STATE_COOKIE_PATH,
   resolveGoogleOAuthAppOrigin,
@@ -13,9 +14,8 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const redirectTarget = resolveSafeCustomerRedirect(searchParams.get('from'), '/');
 
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  if (!clientId || !clientSecret) {
+  const credentials = getGoogleOAuthCredentials();
+  if (!credentials) {
     if (process.env.NODE_ENV !== 'production') {
       const demoRedirect = new URL('/login?notice=google_not_configured', request.url);
       return applyOAuthNoStoreHeaders(NextResponse.redirect(demoRedirect));
@@ -27,6 +27,7 @@ export async function GET(request: Request) {
       )
     );
   }
+  const { clientId } = credentials;
 
   let redirectUri: string;
   try {

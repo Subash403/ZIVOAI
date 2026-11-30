@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../src/lib/prisma';
 import {
+  getGoogleOAuthCredentials,
   GOOGLE_STATE_COOKIE,
   GOOGLE_STATE_COOKIE_PATH,
   PRIMARY_PRODUCTION_ORIGIN,
@@ -9,6 +10,7 @@ import {
 } from '../src/lib/google-oauth';
 import { GET as googleStartRoute } from '../src/app/api/auth/google/route';
 import { GET as googleCallbackRoute } from '../src/app/api/auth/google/callback/route';
+import { GET as providersRoute } from '../src/app/api/auth/providers/route';
 import { CUSTOMER_TOKEN_COOKIE_NAME, verifyAuthToken } from '../src/lib/auth';
 
 test('Google OAuth callback URL resolution, HTTPS enforcement, and untrusted header immunity', async (t) => {
@@ -238,5 +240,41 @@ test('Google OAuth start & callback routes share identical redirect_uri, enforce
       else env[k] = v;
     });
     await prisma.user.deleteMany({ where: { email: testEmail } });
+  }
+});
+
+test('getGoogleOAuthCredentials trims whitespace safely and /api/auth/providers never leaks secrets', async () => {
+  const env = process.env as Record<string, string | undefined>;
+  const prevId = env.GOOGLE_CLIENT_ID;
+  const prevSecret = env.GOOGLE_CLIENT_SECRET;
+
+  try {
+    env.GOOGLE_CLIENT_ID = '   ';
+    env.GOOGLE_CLIENT_SECRET = '   ';
+    assert.equal(getGoogleOAuthCredentials(), null);
+
+    const disabledRes = await providersRoute();
+    const disabledJson = await disabledRes.json();
+    assert.equal(disabledJson.providers.google, false);
+
+    env.GOOGLE_CLIENT_ID = '  new-client-id.apps.googleusercontent.com\n';
+    env.GOOGLE_CLIENT_SECRET = '  GOCSPX-mock-secret-value\r\n';
+    const creds = getGoogleOAuthCredentials();
+    assert.deepEqual(creds, {
+      clientId: 'new-client-id.apps.googleusercontent.com',
+      clientSecret: 'GOCSPX-mock-secret-value',
+    });
+
+    const enabledRes = await providersRoute();
+    const enabledBody = await enabledRes.text();
+    const enabledJson = JSON.parse(enabledBody);
+    assert.equal(enabledJson.providers.google, true);
+    assert.ok(!enabledBody.includes('GOCSPX-mock-secret-value'));
+    assert.ok(!enabledBody.includes('new-client-id'));
+  } finally {
+    if (prevId === undefined) delete env.GOOGLE_CLIENT_ID;
+    else env.GOOGLE_CLIENT_ID = prevId;
+    if (prevSecret === undefined) delete env.GOOGLE_CLIENT_SECRET;
+    else env.GOOGLE_CLIENT_SECRET = prevSecret;
   }
 });

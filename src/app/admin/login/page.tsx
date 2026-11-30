@@ -2,14 +2,12 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Lock, Mail, Loader2, AlertCircle, ShieldCheck, Home } from 'lucide-react';
 import BrandLogo from '@/components/BrandLogo';
 import { BRAND_ASSETS } from '@/lib/brand';
+import { notifyAuthStateChanged } from '@/lib/auth-client';
 
 export default function AdminLoginPage() {
-  const router = useRouter();
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -46,8 +44,8 @@ export default function AdminLoginPage() {
         throw new Error('Access denied: Administrator privileges required.');
       }
 
-      router.push('/admin');
-      router.refresh();
+      notifyAuthStateChanged();
+      window.location.replace('/admin');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Login failed';
       setError(msg);

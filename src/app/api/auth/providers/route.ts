@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
+import { getGoogleOAuthCredentials } from '@/lib/google-oauth';
 
 export async function GET() {
-  const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+  const googleEnabled = Boolean(getGoogleOAuthCredentials());
   return NextResponse.json({
     success: true,
     providers: {

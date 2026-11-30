@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   Mail,
@@ -52,7 +52,6 @@ export function LoginFormContent({ defaultMode }: { defaultMode?: 'login' | 'reg
   const [logoUrl, setLogoUrl] = useState<string>(BRAND_ASSETS.horizontalLight);
   const [googleEnabled, setGoogleEnabled] = useState<boolean | null>(null);
   const [googleNotice, setGoogleNotice] = useState<string | null>(null);
-  const router = useRouter();
   const searchParams = useSearchParams();
   const rawFrom = searchParams.get('from');
   const from = resolveSafeCustomerRedirect(rawFrom, '/');
@@ -114,14 +113,10 @@ export function LoginFormContent({ defaultMode }: { defaultMode?: 'login' | 'reg
       await syncGuestWishlistToAccount();
       notifyAuthStateChanged();
       setSuccess('Signed in successfully! Redirecting...');
+      const destination = data.user?.role === 'ADMIN' ? '/admin' : from;
       setTimeout(() => {
-        if (data.user?.role === 'ADMIN') {
-          router.push('/admin');
-        } else {
-          router.push(from);
-        }
-        router.refresh();
-      }, 450);
+        window.location.replace(destination);
+      }, 350);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Invalid email or password');
     } finally {
@@ -151,9 +146,8 @@ export function LoginFormContent({ defaultMode }: { defaultMode?: 'login' | 'reg
       notifyAuthStateChanged();
       setSuccess('Account created! Redirecting to your destination...');
       setTimeout(() => {
-        router.push(from);
-        router.refresh();
-      }, 450);
+        window.location.replace(from);
+      }, 350);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Registration failed');
     } finally {
