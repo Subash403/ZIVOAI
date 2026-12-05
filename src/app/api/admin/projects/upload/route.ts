@@ -35,6 +35,34 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Invalid upload key' }, { status: 400 });
     }
 
+    if (!request.body) {
+      return NextResponse.json({ error: 'Empty file body' }, { status: 400 });
+    }
+
+    const uploadId = searchParams.get('uploadId');
+    const partNumberRaw = searchParams.get('partNumber');
+
+    if (uploadId && partNumberRaw) {
+      const partNumber = Number(partNumberRaw);
+      if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
+        return NextResponse.json({ error: 'Invalid multipart partNumber' }, { status: 400 });
+      }
+      const safeUploadId = uploadId.replace(/[^a-zA-Z0-9_-]/g, '');
+      const mpDir = path.join(process.cwd(), 'storage', 'private-downloads', '.multipart', safeUploadId);
+      if (!fs.existsSync(mpDir)) {
+        return NextResponse.json({ error: 'Multipart upload session expired or aborted' }, { status: 404 });
+      }
+      const partPath = path.join(mpDir, `part_${partNumber}`);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const nodeStream = Readable.fromWeb(request.body as any);
+      await pipeline(nodeStream, fs.createWriteStream(partPath));
+      const stats = fs.statSync(partPath);
+      const etag = `"local-part-${partNumber}-${stats.size}"`;
+      const res = NextResponse.json({ success: true, key, partNumber, size: stats.size, etag });
+      res.headers.set('ETag', etag);
+      return res;
+    }
+
     const storageDir = path.join(process.cwd(), 'storage', 'private-downloads');
     if (!fs.existsSync(storageDir)) {
       fs.mkdirSync(storageDir, { recursive: true });
@@ -42,10 +70,6 @@ export async function PUT(request: Request) {
 
     const localFileName = path.basename(key);
     const targetFilePath = path.join(storageDir, localFileName);
-
-    if (!request.body) {
-      return NextResponse.json({ error: 'Empty file body' }, { status: 400 });
-    }
 
     // Stream directly to disk for low memory consumption and high performance
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

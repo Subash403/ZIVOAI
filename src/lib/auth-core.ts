@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 
 export const ADMIN_TOKEN_COOKIE_NAME = 'admin_session_token';
@@ -32,12 +33,16 @@ export interface AuthPayload {
   role: 'ADMIN' | 'CUSTOMER';
   name?: string;
   tokenVersion?: number;
+  jti?: string;
 }
 
 export type AdminPayload = AuthPayload;
 
 export function signAuthToken(payload: AuthPayload): string {
-  return jwt.sign(payload, getJwtSecret(), { expiresIn: '7d' });
+  const payloadWithJti: AuthPayload = payload.jti
+    ? payload
+    : { ...payload, jti: crypto.randomUUID() };
+  return jwt.sign(payloadWithJti, getJwtSecret(), { expiresIn: '7d' });
 }
 
 export function verifyAuthToken(token: string): AuthPayload | null {

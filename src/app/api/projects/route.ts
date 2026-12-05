@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getAdminSession } from '@/lib/auth';
 import { slugify } from '@/lib/utils';
 import { Prisma } from '@prisma/client';
-import { verifyPrivateUploadFinalizationToken } from '@/lib/storage';
+import { privateAssetExists, verifyPrivateUploadFinalizationToken } from '@/lib/storage';
 import { PUBLIC_PROJECT_WHERE, toAdminProjectDTO, toPublicProjectDTO } from '@/lib/project-visibility';
 import { recordAdminAuditLog, safeErrorResponse } from '@/lib/security';
 
@@ -174,7 +174,36 @@ export async function POST(request: Request) {
         sizeBytes: Number(body.downloadFileSizeBytes),
       });
       if (!isVerifiedUpload) {
-        return NextResponse.json({ error: 'Private deliverable must be finalized before saving the project.' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'Private deliverable must be finalized before saving the project.' },
+          { status: 400 }
+        );
+      }
+
+      if (!(await privateAssetExists(body.downloadFileUrl))) {
+        return NextResponse.json(
+          { error: 'Uploaded deliverable file could not be located in private storage. Please retry uploading the ZIP.' },
+          { status: 400 }
+        );
+      }
+
+      // Idempotent duplicate-submission guard: if this exact newly uploaded deliverable key
+      // was already saved to a project (e.g. double-click or network retry), return that project cleanly.
+      const existingWithSameAsset = await prisma.project.findFirst({
+        where: {
+          downloadFileUrl: body.downloadFileUrl,
+          createdAt: { gte: new Date(Date.now() - 30 * 60 * 1000) },
+        },
+      });
+      if (existingWithSameAsset) {
+        return NextResponse.json(
+          {
+            success: true,
+            deduplicated: true,
+            project: toAdminProjectDTO(existingWithSameAsset),
+          },
+          { status: 200 }
+        );
       }
     }
 

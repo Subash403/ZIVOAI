@@ -330,9 +330,10 @@ test('Login, Logout, and Home Navigation Flows', async (t) => {
       assert.equal(stillActiveAdminMe.status, 200);
       assert.match(stillActiveAdminMe.headers.get('cache-control') || '', /no-store/);
 
-      // Re-issue fresh customer token to test the inverse: Admin logout must NOT affect unrelated customer session!
+      // Re-issue fresh customer token to test the inverse: Admin logout must NOT affect unrelated customer session,
+      // and single-browser logout keeps tokenVersion unchanged so concurrent devices/employees aren't kicked!
       const freshCustDb = await prisma.user.findUnique({ where: { id: customerUser.id } });
-      assert.equal(freshCustDb?.tokenVersion, 1);
+      assert.equal(freshCustDb?.tokenVersion, 0);
       const freshCustomerJwt = signAuthToken({
         userId: customerUser.id,
         email: customerUser.email,

@@ -4,6 +4,7 @@ import {
   getAdminSession,
   getAuthSession,
   getCustomerOnlySession,
+  isSingleSessionTokenRevoked,
 } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
@@ -56,8 +57,9 @@ export async function GET(request: Request) {
     return applyNoStore(res);
   }
 
-  // Enforce session revocation when tokenVersion has been incremented (e.g. logout or password change)
-  if (session.tokenVersion !== undefined && session.tokenVersion !== user.tokenVersion) {
+  // Enforce session revocation when single-session JTI was logged out or tokenVersion was incremented
+  const isJtiRevoked = session.jti ? await isSingleSessionTokenRevoked(session.jti) : false;
+  if (isJtiRevoked || (session.tokenVersion !== undefined && session.tokenVersion !== user.tokenVersion)) {
     const res = NextResponse.json({ authenticated: false, reason: 'session_revoked' }, { status: 401 });
     clearSessionCookie(res, cookieScopeToClear);
     return applyNoStore(res);

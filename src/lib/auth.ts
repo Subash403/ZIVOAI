@@ -46,12 +46,86 @@ function extractCookieValue(cookieHeader: string, cookieName: string): string | 
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 
+const REVOKED_TOKENS_SETTING_KEY = 'auth:revoked_tokens';
+const MAX_REVOKED_TOKEN_ENTRIES = 200;
+
+interface RevokedTokenEntry {
+  id: string;
+  exp: number;
+}
+
+export async function revokeSingleSessionToken(jti?: string): Promise<void> {
+  if (!jti) return;
+  try {
+    const { prisma } = await import('@/lib/prisma');
+    const now = Date.now();
+    const existing = await prisma.setting.findUnique({
+      where: { key: REVOKED_TOKENS_SETTING_KEY },
+      select: { value: true },
+    });
+
+    let entries: RevokedTokenEntry[] = [];
+    if (existing?.value) {
+      try {
+        const parsed = JSON.parse(existing.value);
+        if (Array.isArray(parsed)) {
+          entries = parsed.filter(
+            (item): item is RevokedTokenEntry =>
+              Boolean(item && typeof item.id === 'string' && typeof item.exp === 'number' && item.exp > now)
+          );
+        }
+      } catch {
+        entries = [];
+      }
+    }
+
+    if (!entries.some((item) => item.id === jti)) {
+      entries.push({ id: jti, exp: now + 7 * 24 * 60 * 60 * 1000 });
+    }
+    if (entries.length > MAX_REVOKED_TOKEN_ENTRIES) {
+      entries = entries.slice(entries.length - MAX_REVOKED_TOKEN_ENTRIES);
+    }
+
+    const serialized = JSON.stringify(entries);
+    await prisma.setting.upsert({
+      where: { key: REVOKED_TOKENS_SETTING_KEY },
+      update: { value: serialized },
+      create: { key: REVOKED_TOKENS_SETTING_KEY, value: serialized },
+    });
+  } catch {
+    // Non-fatal fallback if database is unreachable during logout
+  }
+}
+
+export async function isSingleSessionTokenRevoked(jti?: string): Promise<boolean> {
+  if (!jti) return false;
+  try {
+    const { prisma } = await import('@/lib/prisma');
+    const existing = await prisma.setting.findUnique({
+      where: { key: REVOKED_TOKENS_SETTING_KEY },
+      select: { value: true },
+    });
+    if (!existing?.value) return false;
+    const parsed = JSON.parse(existing.value);
+    if (!Array.isArray(parsed)) return false;
+    const now = Date.now();
+    return parsed.some(
+      (item) => item && typeof item.id === 'string' && item.id === jti && typeof item.exp === 'number' && item.exp > now
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function isSessionTokenVersionActive(
   payload: AuthPayload | null,
   requiredRole?: 'ADMIN' | 'CUSTOMER'
 ): Promise<boolean> {
   if (!payload) return false;
   if (requiredRole && payload.role !== requiredRole) return false;
+  if (payload.jti && (await isSingleSessionTokenRevoked(payload.jti))) {
+    return false;
+  }
   // Synthetic tokens without tokenVersion (e.g., legacy or unit-test helper tokens) remain valid by signature.
   if (payload.tokenVersion === undefined) return true;
 

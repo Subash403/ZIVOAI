@@ -4,6 +4,8 @@ import {
   getAdminSession,
   getAuthSession,
   getCustomerOnlySession,
+  revokeSingleSessionToken,
+  type AuthPayload,
 } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
@@ -31,38 +33,49 @@ export async function POST(request: Request) {
     scope = 'ALL';
   }
 
-  // Server-side session revocation: increment tokenVersion for the target role session(s)
-  // so that any replayed JWT from before logout is rejected by server-side checks.
-  const userIdsToRevoke = new Set<string>();
+  // Collect only the session(s) matching the requested logout scope.
+  // Standard logout revokes ONLY the current browser's JWT (jti) so other employees sharing
+  // the same admin account (e.g. concurrent ZIP uploads) are NOT forcefully logged out.
+  // Explicit allDevices === true increments tokenVersion to invalidate every active device.
+  const sessionsToLogout: AuthPayload[] = [];
 
   if (scope === 'ADMIN') {
     const adminSession = await getAdminSession(request, { checkRevocation: false });
-    if (adminSession?.userId) {
-      userIdsToRevoke.add(adminSession.userId);
-    }
+    if (adminSession) sessionsToLogout.push(adminSession);
   } else if (scope === 'CUSTOMER') {
     const customerSession = await getCustomerOnlySession(request, { checkRevocation: false });
-    if (customerSession?.userId) {
-      userIdsToRevoke.add(customerSession.userId);
-    }
+    if (customerSession) sessionsToLogout.push(customerSession);
   } else {
     const [adminSession, customerSession, fallbackSession] = await Promise.all([
       getAdminSession(request, { checkRevocation: false }),
       getCustomerOnlySession(request, { checkRevocation: false }),
       getAuthSession(request, { checkRevocation: false }),
     ]);
-    if (adminSession?.userId) userIdsToRevoke.add(adminSession.userId);
-    if (customerSession?.userId) userIdsToRevoke.add(customerSession.userId);
-    if (fallbackSession?.userId) userIdsToRevoke.add(fallbackSession.userId);
+    if (adminSession) sessionsToLogout.push(adminSession);
+    if (customerSession) sessionsToLogout.push(customerSession);
+    if (fallbackSession) sessionsToLogout.push(fallbackSession);
   }
 
-  for (const userId of userIdsToRevoke) {
-    await prisma.user
-      .update({
-        where: { id: userId },
-        data: { tokenVersion: { increment: 1 } },
-      })
-      .catch(() => {});
+  const uniqueJtis = new Set<string>();
+  const uniqueUserIds = new Set<string>();
+  for (const sess of sessionsToLogout) {
+    if (sess.jti) uniqueJtis.add(sess.jti);
+    if (sess.userId) uniqueUserIds.add(sess.userId);
+  }
+
+  for (const jti of uniqueJtis) {
+    await revokeSingleSessionToken(jti);
+  }
+
+  if (allDevices) {
+    for (const userId of uniqueUserIds) {
+      await prisma.user
+        .update({
+          where: { id: userId },
+          data: { tokenVersion: { increment: 1 } },
+        })
+        .catch(() => {});
+    }
   }
 
   const response = NextResponse.json({

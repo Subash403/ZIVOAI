@@ -5,7 +5,7 @@ import { uploadPublicAsset, deletePublicAsset } from '@/lib/storage';
 
 export async function POST(request: Request) {
   try {
-    const session = await getAdminSession();
+    const session = await getAdminSession(request);
     if (!session || session.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Unauthorized admin access' }, { status: 401 });
     }
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const session = await getAdminSession();
+    const session = await getAdminSession(request);
     if (!session || session.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Unauthorized admin access' }, { status: 401 });
     }

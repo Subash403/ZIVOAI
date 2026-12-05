@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getAdminSession } from '@/lib/auth';
 import { Prisma } from '@prisma/client';
 import {
+  privateAssetExists,
   verifyPrivateUploadFinalizationToken,
   deletePublicAsset,
   deletePrivateAsset,
@@ -61,10 +62,9 @@ export async function PUT(
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
-    const changesPrivateDeliverable =
-      body.downloadFileUrl !== undefined &&
-      (body.downloadFileUrl !== existing.downloadFileUrl || body.downloadFileName !== existing.downloadFileName);
-    if (changesPrivateDeliverable && body.downloadFileUrl) {
+    const changesPrivateDeliverableKey =
+      body.downloadFileUrl !== undefined && body.downloadFileUrl !== existing.downloadFileUrl;
+    if (changesPrivateDeliverableKey && body.downloadFileUrl) {
       const isVerifiedUpload = verifyPrivateUploadFinalizationToken(body.downloadUploadToken || '', {
         key: body.downloadFileUrl,
         fileName: body.downloadFileName || '',
@@ -72,9 +72,21 @@ export async function PUT(
         sizeBytes: Number(body.downloadFileSizeBytes),
       });
       if (!isVerifiedUpload) {
-        return NextResponse.json({ error: 'Private deliverable must be finalized before saving the project.' }, { status: 400 });
+        return NextResponse.json(
+          { error: 'Private deliverable must be finalized before saving the project.' },
+          { status: 400 }
+        );
+      }
+      if (!(await privateAssetExists(body.downloadFileUrl))) {
+        return NextResponse.json(
+          { error: 'Uploaded deliverable file could not be located in private storage. Please retry uploading the ZIP.' },
+          { status: 400 }
+        );
       }
     }
+    const changesPrivateDeliverable =
+      changesPrivateDeliverableKey ||
+      (body.downloadFileName !== undefined && body.downloadFileName !== existing.downloadFileName);
 
     const updated = await prisma.project.update({
       where: { id },
