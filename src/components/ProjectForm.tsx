@@ -1042,6 +1042,11 @@ export default function ProjectForm({ initialData, isEdit }: ProjectFormProps) {
                 )}
 
                 {uploadDetail && <p className="text-[11px] text-slate-600 font-medium">{uploadDetail}</p>}
+                {uploadStage === 'Failed — Retry Available' && error && (
+                  <p className="text-[11px] text-red-700 font-medium bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
+                    {error}
+                  </p>
+                )}
                 {uploadSuccess && uploadStage === 'Completed' && (
                   <p className="text-[11px] text-emerald-700 font-semibold">{uploadSuccess}</p>
                 )}
