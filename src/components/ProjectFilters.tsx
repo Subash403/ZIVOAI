@@ -37,6 +37,7 @@ export default function ProjectFilters({
     'All',
     'Artificial Intelligence',
     'Machine Learning',
+    'Web Development',
     'Cybersecurity',
     'IoT',
     'Blockchain',

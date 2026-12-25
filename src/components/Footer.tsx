@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   FileCode2,
 } from 'lucide-react';
-import { isSafeHttpUrl, PublicSettings } from '@/lib/settings';
+import { isSafeHttpUrl, normalizeWhatsappNumber, PublicSettings } from '@/lib/settings';
 import BrandLogo from '@/components/BrandLogo';
 
 export default function Footer() {
@@ -37,7 +37,7 @@ export default function Footer() {
 
   const businessName = settings?.businessName || 'Zivo AI';
   const rawWhatsapp = settings?.whatsappNumber || '';
-  const cleanWhatsapp = rawWhatsapp.replace(/\D/g, '');
+  const cleanWhatsapp = normalizeWhatsappNumber(rawWhatsapp);
   const supportEmail = settings?.supportEmail || 'support@zivo.ai';
   const phoneNumber = settings?.phoneNumber || '';
   const address = settings?.address?.trim() || '';

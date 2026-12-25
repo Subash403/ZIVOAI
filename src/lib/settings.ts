@@ -97,6 +97,13 @@ export interface PublicSettings {
   faqItems?: string;
 }
 
+export function normalizeWhatsappNumber(raw?: string | null): string {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10) return `91${digits}`;
+  return digits;
+}
+
 export interface AdminSettings extends PublicSettings {
   razorpayKeyId?: string;
   googleSheetId?: string;
@@ -113,7 +120,7 @@ export function filterPublicSettings(settingsObj: Record<string, string>): Publi
     themeColor: settingsObj.themeColor || '#ED1C24',
     fontFamily: settingsObj.fontFamily || 'Inter',
     phoneNumber: settingsObj.phoneNumber ?? '+91 8220303164',
-    whatsappNumber: settingsObj.whatsappNumber ?? '918220303164',
+    whatsappNumber: normalizeWhatsappNumber(settingsObj.whatsappNumber ?? '918220303164'),
     supportEmail: settingsObj.supportEmail || 'support@zivo.ai',
     footerDescription:
       settingsObj.footerDescription ||
