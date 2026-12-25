@@ -249,7 +249,7 @@ function OrderConfirmationContent({ orderId }: { orderId: string }) {
             </span>
             <p className="text-[#005E91]">
               Please save your Order ID (<strong>{order.orderId}</strong>) for any support inquiries. You can also chat
-              directly with our senior engineer on WhatsApp for 1-on-1 remote installation assistance.
+              directly with our engineering team on WhatsApp for project support and setup guidance.
             </p>
           </div>
 
