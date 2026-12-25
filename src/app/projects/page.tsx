@@ -293,15 +293,25 @@ function ProjectsContent() {
             <>
               <h2 className="text-lg font-bold text-slate-900">No projects match your current filters</h2>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Try removing one or more filters, broadening your search term, or resetting all filters.
+                {selectedCategory === 'Web Development'
+                  ? 'No ready-to-run Web Development packages are listed right now. Request a custom full-stack build or reset filters to browse all projects.'
+                  : 'Try removing one or more filters, broadening your search term, or resetting all filters.'}
               </p>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="px-5 py-2.5 rounded-xl glow-gradient text-white text-xs font-bold shadow-md hover:opacity-95"
-              >
-                Reset All Filters
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <Link
+                  href="/projects/custom"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0089CF] hover:bg-[#0073B0] text-white text-xs font-bold shadow-sm transition-colors"
+                >
+                  {selectedCategory === 'Web Development' ? 'Request a Custom Web/SaaS Build' : 'Request a Custom Build'}
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="px-5 py-2.5 rounded-xl glow-gradient text-white text-xs font-bold shadow-md hover:opacity-95 cursor-pointer"
+                >
+                  Reset All Filters
+                </button>
+              </div>
             </>
           ) : (
             <>

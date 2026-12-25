@@ -12,9 +12,12 @@ import {
 } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'About Us | Zivo AI — Verified Technology Marketplace',
+  title: 'About Us',
   description:
     'Learn about Zivo AI: our engineering philosophy, verified source code standards, private cloud delivery, and bespoke software solutions.',
+  alternates: {
+    canonical: '/about',
+  },
 };
 
 export default function AboutPage() {
@@ -165,7 +168,7 @@ export default function AboutPage() {
               <h3 className="font-heading text-lg font-bold text-[#0A0A0A]">Ready-to-Run Catalog</h3>
             </div>
             <p className="text-xs sm:text-sm text-[#4B5563] leading-relaxed">
-              Explore hundreds of verified fixed-price software packages ready for immediate download and local execution.
+              Explore our curated catalog of verified, fixed-price AI and software packages ready for immediate download and local execution.
             </p>
             <Link
               href="/projects"

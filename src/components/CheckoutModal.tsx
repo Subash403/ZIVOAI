@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { X, ShieldCheck, CreditCard, Lock, Loader2, AlertCircle, LogIn, UserPlus, CheckCircle2 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { X, ShieldCheck, CreditCard, Lock, Loader2, AlertCircle, LogIn, UserPlus, CheckCircle2, MessageCircle } from 'lucide-react';
 import { Project } from '@/types';
 import { formatCurrency } from '@/lib/utils';
+import { normalizeWhatsappNumber } from '@/lib/settings';
 import { useRazorpayCheckout } from '@/lib/useRazorpayCheckout';
 
 interface CheckoutModalProps {
@@ -14,6 +16,7 @@ interface CheckoutModalProps {
 }
 
 export default function CheckoutModal({ isOpen, onClose, project }: CheckoutModalProps) {
+  const pathname = usePathname();
   const [formData, setFormData] = useState({
     studentName: '',
     email: '',
@@ -24,6 +27,7 @@ export default function CheckoutModal({ isOpen, onClose, project }: CheckoutModa
   const [fieldErrors, setFieldErrors] = useState<{ [key: string]: string }>({});
   const [userSession, setUserSession] = useState<{ name: string; email: string } | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
+  const [whatsappNumber, setWhatsappNumber] = useState('918220303164');
 
   const { startCheckout, loading, errorMsg } = useRazorpayCheckout({
     onSuccess: () => {
@@ -40,6 +44,15 @@ export default function CheckoutModal({ isOpen, onClose, project }: CheckoutModa
     window.addEventListener('keydown', handleKeyDown);
 
     let ignore = false;
+    fetch('/api/settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (ignore) return;
+        const normalized = normalizeWhatsappNumber(data?.settings?.whatsappNumber);
+        if (normalized) setWhatsappNumber(normalized);
+      })
+      .catch(() => {});
+
     fetch('/api/auth/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -82,7 +95,14 @@ export default function CheckoutModal({ isOpen, onClose, project }: CheckoutModa
     }
   };
 
-  const checkoutReturnUrl = encodeURIComponent(`/checkout/${project.id}`);
+  const returnTarget =
+    pathname && pathname.startsWith('/projects/') && pathname !== '/projects/custom' && pathname !== '/projects/finder'
+      ? pathname
+      : `/checkout/${project.id}`;
+  const checkoutReturnUrl = encodeURIComponent(returnTarget);
+  const whatsappQuoteHref = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+    `Hi, I would like a quick quote for "${project.title}" on Zivo AI.`
+  )}`;
 
   return (
     <div
@@ -198,6 +218,17 @@ export default function CheckoutModal({ isOpen, onClose, project }: CheckoutModa
                 >
                   <UserPlus className="h-4 w-4" /> Create Account
                 </Link>
+              </div>
+              <div className="pt-1 text-center">
+                <a
+                  href={whatsappQuoteHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#4B5563] hover:text-[#008C44] transition-colors"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 text-[#008C44]" aria-hidden="true" />
+                  <span>Need a quick team quote first? Order via WhatsApp</span>
+                </a>
               </div>
             </div>
           ) : (
