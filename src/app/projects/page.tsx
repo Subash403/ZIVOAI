@@ -3,11 +3,12 @@
 import { useState, useEffect, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Layers, Frown, AlertCircle, RefreshCw, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Layers, Frown, AlertCircle, RefreshCw, ChevronLeft, ChevronRight, X, MessageCircle } from 'lucide-react';
 import ProjectCard from '@/components/ProjectCard';
 import ProjectFilters from '@/components/ProjectFilters';
 import RequirementModal from '@/components/RequirementModal';
 import CheckoutModal from '@/components/CheckoutModal';
+import { normalizeWhatsappNumber } from '@/lib/settings';
 import { Project } from '@/types';
 
 const PAGE_SIZE = 12;
@@ -33,9 +34,20 @@ function ProjectsContent() {
   const [sortBy, setSortBy] = useState(searchParams.get('sort') || 'newest');
   const [page, setPage] = useState(Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1));
 
-  // Modals
+  // Modals & WhatsApp
   const [selectedDiscussProject, setSelectedDiscussProject] = useState<Project | null>(null);
   const [selectedBuyProject, setSelectedBuyProject] = useState<Project | null>(null);
+  const [whatsappNumber, setWhatsappNumber] = useState('918220303164');
+
+  useEffect(() => {
+    fetch('/api/settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const normalized = normalizeWhatsappNumber(data?.settings?.whatsappNumber);
+        if (normalized) setWhatsappNumber(normalized);
+      })
+      .catch(() => {});
+  }, []);
 
   // Debounce text search (300ms — ZAI-098)
   useEffect(() => {
@@ -166,6 +178,19 @@ function ProjectsContent() {
         <p className="max-w-2xl text-sm leading-relaxed text-[#4B5563]">
           Filter by category, tech stack, complexity, or pricing model. Every project detail page lists exact included deliverables and prerequisites.
         </p>
+        <div className="pt-0.5">
+          <a
+            href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+              'Hi, I need help choosing a Zivo AI project.'
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#008C44] hover:underline"
+          >
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Not sure which topic fits? Ask us on WhatsApp</span>
+          </a>
+        </div>
       </div>
 
       {/* Filters Toolbar */}

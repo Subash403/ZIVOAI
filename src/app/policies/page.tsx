@@ -147,7 +147,7 @@ export default function PoliciesPage() {
                 <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-600">
                   <li>You may study, modify, deploy, enhance, and benchmark the codebase for enterprise prototypes, academic research, and technical presentations.</li>
                   <li>Direct unmodified redistribution or resale of the original proprietary package is strictly prohibited.</li>
-                  <li>Customers are invited to actively participate during 1-on-1 remote setup sessions to master architectural concepts and workflows.</li>
+                  <li>Customers can reach out for written setup guidance and customization support to understand architectural concepts and workflows.</li>
                 </ul>
               </div>
             </div>

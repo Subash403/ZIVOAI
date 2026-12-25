@@ -445,6 +445,9 @@ export default function ProjectDetailClient({ slug }: { slug: string }) {
                     <div className="text-3xl font-black text-[#0089CF]">
                       {formatCurrency(project.price)}
                     </div>
+                    <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                      (~₹1,250 per student for a team of 4)
+                    </p>
                     {isPurchasable ? (
                       <p className="text-xs text-emerald-600 font-bold mt-1">Instant Online Purchase & Download</p>
                     ) : (

@@ -3,12 +3,12 @@ import { prisma } from '@/lib/prisma';
 import { isProjectPubliclyVisible } from '@/lib/project-visibility';
 import ProjectDetailClient from '@/components/ProjectDetailClient';
 
-function formatProjectMetaTitle(rawTitle: string, maxLength = 52): string {
+function formatProjectMetaTitle(rawTitle: string, maxLength = 58): string {
   const clean = rawTitle.trim();
   if (clean.length <= maxLength) return clean;
   const sliced = clean.slice(0, maxLength - 1);
   const lastSpace = sliced.lastIndexOf(' ');
-  const base = lastSpace > 24 ? sliced.slice(0, lastSpace) : sliced;
+  const base = lastSpace > 28 ? sliced.slice(0, lastSpace) : sliced;
   return `${base.trimEnd()}…`;
 }
 
